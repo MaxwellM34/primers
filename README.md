@@ -1,0 +1,1 @@
+pip install primer3-py
