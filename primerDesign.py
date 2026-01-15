@@ -1,21 +1,6 @@
+import math
 import primer3
 
-sequence = ""
-
-try:
-    with open("sequence.fasta", 'r') as file:
-
-        file_content = file.read()
-    print("File content successfully read and stored as a single string:")
-    sequenceSplit = file_content.splitlines()
-    sequenceSplit.pop(0)
-    sequence = "".join(sequenceSplit)
-    print(sequence)
-
-except FileNotFoundError:
-    print(f"Error: The file was not found.")
-except Exception as e:
-    print(f"An error occurred: {e}")
 
 CONSTANTS = {
     'PRIMER_PICK_LEFT_PRIMER': 1,
@@ -160,7 +145,7 @@ TUNABLES = {
         ],
     },
 
-    # ---- “Nice-to-have” (relax early) ----
+    # ---- Nice-to-have (relax early) ----
     'PRIMER_INTERNAL_MAX_POLY_X': {
         'importance': 1,
         'type': 'leq',
@@ -170,50 +155,237 @@ TUNABLES = {
 }
 
 
-data = primer3.bindings.design_primers(
-    seq_args={
+MAX_IMPORTANCE = 7
+RELAX_BASE = 10.0
+RELAX_MODE = 'exp'
+
+
+def read_fasta(path):
+    with open(path, 'r') as file:
+        lines = [line.strip() for line in file]
+
+    sequence_parts = []
+    for line in lines:
+        if not line or line.startswith('>'):
+            continue
+        sequence_parts.append(line)
+
+    sequence = ''.join(sequence_parts)
+    if not sequence:
+        raise ValueError(f'No sequence data found in {path}')
+    return sequence
+
+
+def relax_factor(importance, *, base=RELAX_BASE, mode=RELAX_MODE):
+    if importance < 1 or importance > MAX_IMPORTANCE:
+        raise ValueError(f'importance must be 1..{MAX_IMPORTANCE}: {importance}')
+
+    if mode == 'exp':
+        return base ** (MAX_IMPORTANCE - importance)
+    if mode == 'log':
+        return math.log(base ** (MAX_IMPORTANCE - importance) + 1.0, base)
+    if mode == 'linear':
+        return float(MAX_IMPORTANCE - importance + 1)
+    raise ValueError(f'Unknown relax mode: {mode}')
+
+
+def build_global_args(constants, tunables, level_map):
+    global_args = dict(constants)
+
+    for tunable_key, spec in tunables.items():
+        level_index = level_map.get(tunable_key, 0)
+        levels = spec['levels']
+        if level_index < 0 or level_index >= len(levels):
+            raise ValueError(f'Invalid level index for {tunable_key}: {level_index}')
+
+        level = levels[level_index]
+        block_type = spec['type']
+        updates = {}
+
+        if block_type == 'tm_block':
+            updates = {
+                'PRIMER_MIN_TM': level['MIN'],
+                'PRIMER_OPT_TM': level['OPT'],
+                'PRIMER_MAX_TM': level['MAX'],
+                'PRIMER_MAX_TM_DIFF': level['DIFF'],
+            }
+        elif block_type == 'size_block':
+            updates = {
+                'PRIMER_MIN_SIZE': level['MIN'],
+                'PRIMER_OPT_SIZE': level['OPT'],
+                'PRIMER_MAX_SIZE': level['MAX'],
+            }
+        elif block_type == 'gc_block':
+            updates = {
+                'PRIMER_MIN_GC': level['MIN'],
+                'PRIMER_OPT_GC_PERCENT': level['OPT'],
+                'PRIMER_MAX_GC': level['MAX'],
+            }
+        elif block_type == 'internal_tm_block':
+            updates = {
+                'PRIMER_INTERNAL_MIN_TM': level['MIN'],
+                'PRIMER_INTERNAL_OPT_TM': level['OPT'],
+                'PRIMER_INTERNAL_MAX_TM': level['MAX'],
+            }
+        elif block_type == 'internal_size_block':
+            updates = {
+                'PRIMER_INTERNAL_MIN_SIZE': level['MIN'],
+                'PRIMER_INTERNAL_OPT_SIZE': level['OPT'],
+                'PRIMER_INTERNAL_MAX_SIZE': level['MAX'],
+            }
+        elif block_type == 'internal_gc_block':
+            updates = {
+                'PRIMER_INTERNAL_MIN_GC': level['MIN'],
+                'PRIMER_INTERNAL_OPT_GC_PERCENT': level['OPT'],
+                'PRIMER_INTERNAL_MAX_GC': level['MAX'],
+            }
+        elif block_type == 'leq':
+            updates = {spec['primer3_key']: level}
+        else:
+            raise ValueError(f'Unknown tunable type for {tunable_key}: {block_type}')
+
+        for key, value in updates.items():
+            if key in constants:
+                continue
+            if key in global_args:
+                raise ValueError(f'Duplicate global arg key from tunables: {key}')
+            global_args[key] = value
+
+    return global_args
+
+
+def run_primer3(seq_args, global_args):
+    return primer3.bindings.design_primers(seq_args=seq_args, global_args=global_args)
+
+
+def is_success(data):
+    if not isinstance(data, dict):
+        return False
+    required = ('PRIMER_PAIR', 'PRIMER_LEFT', 'PRIMER_RIGHT', 'PRIMER_INTERNAL')
+    for key in required:
+        value = data.get(key)
+        if not isinstance(value, list) or not value:
+            return False
+    return True
+
+
+def relaxation_scheduler(tunables, level_map, *, base=RELAX_BASE, mode=RELAX_MODE):
+    groups = {}
+    for key, spec in tunables.items():
+        groups.setdefault(spec['importance'], []).append(key)
+
+    for keys in groups.values():
+        keys.sort()
+
+    quotas = {}
+    for importance in groups:
+        quota = relax_factor(importance, base=base, mode=mode)
+        quotas[importance] = max(1, int(round(quota)))
+
+    cursors = {importance: 0 for importance in groups}
+
+    def next_relaxable_key(importance):
+        keys = groups[importance]
+        if not keys:
+            return None
+        start = cursors[importance]
+        count = len(keys)
+        for offset in range(count):
+            idx = (start + offset) % count
+            key = keys[idx]
+            if level_map[key] < len(tunables[key]['levels']) - 1:
+                cursors[importance] = (idx + 1) % count
+                return key
+        return None
+
+    while True:
+        any_progress = False
+        for importance in sorted(groups):
+            quota = quotas[importance]
+            steps = 0
+            while steps < quota:
+                key = next_relaxable_key(importance)
+                if key is None:
+                    break
+                new_index = level_map[key] + 1
+                yield key, new_index
+                steps += 1
+                any_progress = True
+        if not any_progress:
+            break
+
+
+def format_level_summary(tunables, level_map):
+    lines = []
+    for key in sorted(tunables):
+        level_index = level_map[key]
+        level_value = tunables[key]['levels'][level_index]
+        lines.append(f'- {key}: level {level_index} -> {level_value}')
+    return lines
+
+
+def main():
+    try:
+        sequence = read_fasta('sequence.fasta')
+    except Exception as exc:
+        print(f'Error reading sequence.fasta: {exc}')
+        return
+
+    level_map = {key: 0 for key in TUNABLES}
+    scheduler = relaxation_scheduler(TUNABLES, level_map, base=RELAX_BASE, mode=RELAX_MODE)
+
+    seq_args = {
         'SEQUENCE_ID': 'MH1000',
         'SEQUENCE_TEMPLATE': sequence,
-    
-        'SEQUENCE_INCLUDED_REGION': [36,342]
-    },
-    global_args={
-    'PRIMER_OPT_SIZE': 22,
-    'PRIMER_PICK_INTERNAL_OLIGO': 1,
-    'PRIMER_INTERNAL_MAX_SELF_END': 12,
-    'PRIMER_INTERNAL_MAX_POLY_X': 5,
-    'PRIMER_INTERNAL_MIN_TM': 67.0,
-    'PRIMER_INTERNAL_OPT_TM': 68.0,
-    'PRIMER_INTERNAL_MAX_TM': 72.0,
-    'PRIMER_INTERNAL_MAX_HAIRPIN_TH': 47.0,
-    'PRIMER_MIN_SIZE': 18,
-    'PRIMER_MAX_SIZE': 25,
-    'PRIMER_OPT_TM': 58.5,
-    'PRIMER_MIN_TM': 58,
-    'PRIMER_MAX_TM': 59.5,
-    'PRIMER_MIN_GC': 40.0,
-    'PRIMER_MAX_GC': 60.0,
-    'PRIMER_MAX_POLY_X': 5,
-    'PRIMER_MAX_NS_ACCEPTED': 1,
-    'PRIMER_MAX_SELF_ANY': 8,
-    'PRIMER_MAX_SELF_END': 3,
-    'PRIMER_PAIR_MAX_COMPL_ANY': 8,
-    'PRIMER_PAIR_MAX_COMPL_END': 3,
-    'PRIMER_SALT_MONOVALENT': 50.0,
-    'PRIMER_DNA_CONC': 50.0,
-    'PRIMER_PRODUCT_SIZE_RANGE': [[75, 150]],
-    'PRIMER_ANNEAL_TM': 61,
-        
-    })
 
-bestPrimer = {
-    'pair': data['PRIMER_PAIR'][0],
-    'left': data['PRIMER_LEFT'][0],
-    'right': data['PRIMER_RIGHT'][0],
-    'internal': data['PRIMER_INTERNAL'][0],
-}
+    }
 
-print(f"LEFT:\n{bestPrimer['left']}\n")
-print(f"RIGHT:\n{bestPrimer['right']}\n")
-print(f"INTERNAL:\n{bestPrimer['internal']}\n")
-print(f"PAIR:\n{bestPrimer['pair']}\n")
+    attempt = 0
+    relaxed_key = 'none'
+    relaxed_level = None
+
+    while True:
+        global_args = build_global_args(CONSTANTS, TUNABLES, level_map)
+        data = run_primer3(seq_args, global_args)
+
+        pairs = data.get('PRIMER_PAIR', []) if isinstance(data, dict) else []
+        pair_count = len(pairs) if isinstance(pairs, list) else 0
+        level_display = '-' if relaxed_level is None else str(relaxed_level)
+        print(f'Attempt {attempt} | relaxed: {relaxed_key} | level: {level_display} | pairs: {pair_count}')
+
+        if is_success(data):
+            best = {
+                'pair': data['PRIMER_PAIR'][0],
+                'left': data['PRIMER_LEFT'][0],
+                'right': data['PRIMER_RIGHT'][0],
+                'internal': data['PRIMER_INTERNAL'][0],
+            }
+            print('LEFT:')
+            print(best['left'])
+            print('RIGHT:')
+            print(best['right'])
+            print('INTERNAL:')
+            print(best['internal'])
+            print('PAIR:')
+            print(best['pair'])
+            print('Final level map:')
+            for line in format_level_summary(TUNABLES, level_map):
+                print(line)
+            print(f'Total attempts: {attempt + 1}')
+            break
+
+        try:
+            next_key, next_index = next(scheduler)
+        except StopIteration:
+            print('No valid primer pair with internal oligo found after relaxing all tunables.')
+            print(f'Total attempts: {attempt + 1}')
+            break
+
+        level_map[next_key] = next_index
+        attempt += 1
+        relaxed_key = next_key
+        relaxed_level = next_index
+
+
+if __name__ == '__main__':
+    main()
