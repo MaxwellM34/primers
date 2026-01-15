@@ -1,4 +1,7 @@
+import logging
+from logging.handlers import RotatingFileHandler
 import math
+import pprint
 import primer3
 
 
@@ -31,8 +34,8 @@ TUNABLES = {
         'type': 'tm_block',
         'levels': [
             {'MIN': 58.0, 'OPT': 58.5, 'MAX': 59.5, 'DIFF': 1.0},
-            {'MIN': 57.5, 'OPT': 58.5, 'MAX': 60.0, 'DIFF': 1.5},
-            {'MIN': 57.0, 'OPT': 58.5, 'MAX': 60.5, 'DIFF': 2.0},
+            {'MIN': 57.5, 'OPT': 58.5, 'MAX': 59.75, 'DIFF': 1.5},
+            {'MIN': 57.0, 'OPT': 58.5, 'MAX': 60, 'DIFF': 2.0},
         ],
     },
 
@@ -100,6 +103,7 @@ TUNABLES = {
             {'MIN': 67.0, 'OPT': 69.0, 'MAX': 72.0},
             {'MIN': 66.0, 'OPT': 69.0, 'MAX': 73.0},
             {'MIN': 65.0, 'OPT': 69.0, 'MAX': 74.0},
+            {'MIN': 52.0, 'OPT': 54.0, 'MAX': 59.0}
         ],
     },
 
@@ -158,6 +162,16 @@ TUNABLES = {
 MAX_IMPORTANCE = 7
 RELAX_BASE = 10.0
 RELAX_MODE = 'exp'
+KRAKEN_SPECIFIC = {
+    'enabled': True,
+    'min_left_probe_gap': 5,
+    'min_right_probe_gap': 10,
+    'probe_no_g_prefix_len': 3,
+}
+LOG_PATH = 'primerDesign_attempts.log'
+LOG_MAX_BYTES = 1_000_000
+LOG_BACKUP_COUNT = 3
+
 
 
 def read_fasta(path):
@@ -175,6 +189,7 @@ def read_fasta(path):
         raise ValueError(f'No sequence data found in {path}')
     return sequence
 
+print(sequence)
 
 def relax_factor(importance, *, base=RELAX_BASE, mode=RELAX_MODE):
     if importance < 1 or importance > MAX_IMPORTANCE:
@@ -324,6 +339,114 @@ def format_level_summary(tunables, level_map):
     return lines
 
 
+def setup_logger(log_path, max_bytes, backup_count):
+    logger = logging.getLogger('primer_design')
+    logger.setLevel(logging.INFO)
+    logger.propagate = False
+
+    if not logger.handlers:
+        handler = RotatingFileHandler(
+            log_path,
+            maxBytes=max_bytes,
+            backupCount=backup_count,
+            encoding='utf-8',
+        )
+        formatter = logging.Formatter('%(asctime)s %(levelname)s %(message)s')
+        handler.setFormatter(formatter)
+        logger.addHandler(handler)
+
+    return logger
+
+
+def log_attempt_settings(logger, attempt, relaxed_key, relaxed_level, seq_args, global_args, level_map):
+    payload = {
+        'attempt': attempt,
+        'relaxed_key': relaxed_key,
+        'relaxed_level': relaxed_level,
+        'seq_args': seq_args,
+        'global_args': global_args,
+        'level_map': level_map,
+    }
+    formatted = pprint.pformat(payload, width=100, sort_dicts=True)
+    logger.info('Attempt settings:\n%s\n%s', formatted, '-' * 60)
+
+
+def get_primer_positions(data):
+    try:
+        left = data['PRIMER_LEFT'][0]
+        right = data['PRIMER_RIGHT'][0]
+        internal = data['PRIMER_INTERNAL'][0]
+        left_start, left_len = int(left[0]), int(left[1])
+        right_start, right_len = int(right[0]), int(right[1])
+        internal_start, internal_len = int(internal[0]), int(internal[1])
+    except (KeyError, IndexError, TypeError, ValueError):
+        return None
+
+    return {
+        'left_start': left_start,
+        'left_len': left_len,
+        'right_start': right_start,
+        'right_len': right_len,
+        'internal_start': internal_start,
+        'internal_len': internal_len,
+    }
+
+
+def get_internal_sequence(data, sequence, *, internal_start=None, internal_len=None):
+    seq = data.get('PRIMER_INTERNAL_0_SEQUENCE')
+    if seq:
+        return seq
+
+    if internal_start is None or internal_len is None:
+        positions = get_primer_positions(data)
+        if not positions:
+            return None
+        internal_start = positions['internal_start']
+        internal_len = positions['internal_len']
+
+    if internal_start < 0 or internal_len <= 0:
+        return None
+    end = internal_start + internal_len
+    if end > len(sequence):
+        return None
+    return sequence[internal_start:end]
+
+
+def passes_kraken_specific(data, sequence, rule):
+    if not rule.get('enabled', False):
+        return True
+
+    positions = get_primer_positions(data)
+    if not positions:
+        return False
+
+    left_end = positions['left_start'] + positions['left_len'] - 1
+    internal_start = positions['internal_start']
+    internal_end = internal_start + positions['internal_len'] - 1
+    right_end = positions['right_start']
+
+    left_gap = internal_start - left_end - 1
+    right_gap = right_end - internal_end - 1
+    if left_gap < rule['min_left_probe_gap']:
+        return False
+    if right_gap < rule['min_right_probe_gap']:
+        return False
+
+    probe_prefix_len = rule['probe_no_g_prefix_len']
+    internal_seq = get_internal_sequence(
+        data,
+        sequence,
+        internal_start=internal_start,
+        internal_len=positions['internal_len'],
+    )
+    if not internal_seq or len(internal_seq) < probe_prefix_len:
+        return False
+    if 'G' in internal_seq[:probe_prefix_len].upper():
+        return False
+
+    return True
+
+
 def main():
     try:
         sequence = read_fasta('sequence.fasta')
@@ -333,6 +456,7 @@ def main():
 
     level_map = {key: 0 for key in TUNABLES}
     scheduler = relaxation_scheduler(TUNABLES, level_map, base=RELAX_BASE, mode=RELAX_MODE)
+    logger = setup_logger(LOG_PATH, LOG_MAX_BYTES, LOG_BACKUP_COUNT)
 
     seq_args = {
         'SEQUENCE_ID': 'MH1000',
@@ -346,6 +470,15 @@ def main():
 
     while True:
         global_args = build_global_args(CONSTANTS, TUNABLES, level_map)
+        log_attempt_settings(
+            logger,
+            attempt,
+            relaxed_key,
+            relaxed_level,
+            seq_args,
+            global_args,
+            level_map,
+        )
         data = run_primer3(seq_args, global_args)
 
         pairs = data.get('PRIMER_PAIR', []) if isinstance(data, dict) else []
@@ -353,7 +486,7 @@ def main():
         level_display = '-' if relaxed_level is None else str(relaxed_level)
         print(f'Attempt {attempt} | relaxed: {relaxed_key} | level: {level_display} | pairs: {pair_count}')
 
-        if is_success(data):
+        if is_success(data) and passes_kraken_specific(data, sequence, KRAKEN_SPECIFIC):
             best = {
                 'pair': data['PRIMER_PAIR'][0],
                 'left': data['PRIMER_LEFT'][0],
