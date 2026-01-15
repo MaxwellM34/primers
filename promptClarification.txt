@@ -1,0 +1,17 @@
+When evaluating Primer3 API output, treat COMPL_ANY_TH and COMPL_END_TH as predicted duplex melting temperatures in °C. Lower values are safer.
+
+For qPCR with an annealing temperature around 61°C:
+
+COMPL_END_TH (3′-end primer–primer binding, most important):
+Values ≤10°C are excellent, 10–15°C are good, 15–20°C are acceptable but should be monitored, and values above 20°C are risky.
+
+COMPL_ANY_TH (primer–primer binding anywhere):
+Values ≤12°C are excellent, 12–18°C are good, 18–25°C are acceptable but should be monitored, and values above 25°C are risky.
+
+SELF_ANY_TH and SELF_END_TH (primer self-dimers):
+Values ≤10°C are preferred, while values above 15°C become increasingly risky.
+
+HAIRPIN_TH:
+Values ≤20°C are ideal, 20–30°C are acceptable, and values above 30°C are risky.
+
+All of these numbers are predicted duplex melting temperatures under model conditions, not the PCR annealing temperature itself, and should be used as filtering guidelines rather than strict physical cutoffs.
