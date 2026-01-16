@@ -1,6 +1,7 @@
 import math
+import random
 import primer3
-
+## random.seed(0) ## Remove comment to make deterministic
 
 CONSTANTS = {
     'PRIMER_PICK_LEFT_PRIMER': 1,
@@ -157,8 +158,12 @@ TUNABLES = {
 
 
 MAX_IMPORTANCE = 7
+
+# Edit this equation to change how importance levels scale.
 def multiplier_fn(x):
-    return 5 * x
+    return 1 * x
+
+# Extra rules for probe/primer sSpacing and probe prefix.
 KRAKEN_SPECIFIC = {
     'enabled': True,
     'min_left_probe_gap': 5,
@@ -166,8 +171,7 @@ KRAKEN_SPECIFIC = {
     'probe_no_g_prefix_len': 3,
 }
 
-
-
+# Read FASTA sequence (skip header lines).
 def read_fasta(path):
     with open(path, 'r') as file:
         lines = [line.strip() for line in file]
@@ -183,9 +187,7 @@ def read_fasta(path):
         raise ValueError(f'No sequence data found in {path}')
     return sequence
 
-
-
-
+# Convert multiplier function into weights by importance.
 def build_weights_from_multiplier(fn, max_importance):
     weights = {1: 1.0}
     for x in range(1, max_importance):
@@ -193,6 +195,7 @@ def build_weights_from_multiplier(fn, max_importance):
     return weights
 
 
+# Build primer3 global_args from constants and tunable levels.
 def build_global_args(constants, tunables, level_map):
     global_args = dict(constants)
 
@@ -258,10 +261,12 @@ def build_global_args(constants, tunables, level_map):
     return global_args
 
 
+# Run primer3 with the current args.
 def run_primer3(seq_args, global_args):
     return primer3.bindings.design_primers(seq_args=seq_args, global_args=global_args)
 
 
+# Check if primer3 returned a pair + left/right/internal.
 def is_success(data):
     if not isinstance(data, dict):
         return False
@@ -273,6 +278,7 @@ def is_success(data):
     return True
 
 
+# Generate relaxation steps using weighted odds.
 def relaxation_scheduler(tunables, level_map, multiplier_fn=multiplier_fn):
     weights = build_weights_from_multiplier(multiplier_fn, MAX_IMPORTANCE)
 
@@ -283,18 +289,7 @@ def relaxation_scheduler(tunables, level_map, multiplier_fn=multiplier_fn):
     for importance in groups:
         groups[importance].sort()
 
-    active_weights = {imp: weights[imp] for imp in groups}
-    max_weight = max(active_weights.values(), default=1.0)
-    scale = 100.0 / max_weight if max_weight else 1.0
-    weights_int = {}
-    for imp, weight in active_weights.items():
-        scaled = weight * scale
-        if weight > 0 and scaled < 1:
-            scaled = 1
-        weights_int[imp] = max(1, int(round(scaled))) if weight > 0 else 0
-
     cursors = {imp: 0 for imp in groups}
-    current = {imp: 0 for imp in groups}
 
     def has_relaxable(importance):
         return any(
@@ -302,6 +297,7 @@ def relaxation_scheduler(tunables, level_map, multiplier_fn=multiplier_fn):
             for key in groups[importance]
         )
 
+    # Pick next relaxable key within an importance (round-robin).
     def next_key(importance):
         keys = groups[importance]
         if not keys:
@@ -317,21 +313,24 @@ def relaxation_scheduler(tunables, level_map, multiplier_fn=multiplier_fn):
         return None
 
     while True:
-        active = [imp for imp in sorted(groups) if has_relaxable(imp)]
+        active = [(imp, weights[imp]) for imp in sorted(groups) if has_relaxable(imp)]
         if not active:
             break
-        total_weight = sum(weights_int[imp] for imp in active)
-        for imp in active:
-            current[imp] += weights_int[imp]
-        selected = max(active, key=lambda imp: (current[imp], -imp))
-        current[selected] -= total_weight
-        key = next_key(selected)
+        total = sum(weight for _, weight in active)
+        roll = random.random() * total
+        chosen = active[-1][0]
+        for imp, weight in active:
+            roll -= weight
+            if roll <= 0:
+                chosen = imp
+                break
+        key = next_key(chosen)
         if key is None:
             continue
-        new_index = level_map[key] + 1
-        yield key, new_index
+        yield key, level_map[key] + 1
 
 
+# Format the final level map for printing.
 def format_level_summary(tunables, level_map):
     lines = []
     for key in sorted(tunables):
@@ -341,6 +340,7 @@ def format_level_summary(tunables, level_map):
     return lines
 
 
+# Extract left/right/internal primer coords.
 def get_primer_positions(data):
     def extract_coords(entry):
         if isinstance(entry, dict):
@@ -378,6 +378,7 @@ def get_primer_positions(data):
     }
 
 
+# Fetch internal oligo sequence if needed.
 def get_internal_sequence(data, sequence, *, internal_start=None, internal_len=None):
     seq = data.get('PRIMER_INTERNAL_0_SEQUENCE')
     if seq:
@@ -398,6 +399,7 @@ def get_internal_sequence(data, sequence, *, internal_start=None, internal_len=N
     return sequence[internal_start:end]
 
 
+# Apply Kraken-specific spacing and probe prefix rules.
 def passes_kraken_specific(data, sequence, rule):
     if not rule.get('enabled', False):
         return True
@@ -433,6 +435,7 @@ def passes_kraken_specific(data, sequence, rule):
     return True
 
 
+# Main entrypoint: relax until a valid pair is found.
 def main():
     try:
         sequence = read_fasta('sequence.fasta')
