@@ -1,7 +1,4 @@
-import logging
-from logging.handlers import RotatingFileHandler
 import math
-import pprint
 import primer3
 
 
@@ -168,9 +165,6 @@ KRAKEN_SPECIFIC = {
     'min_right_probe_gap': 10,
     'probe_no_g_prefix_len': 3,
 }
-LOG_PATH = 'primerDesign_attempts.log'
-LOG_MAX_BYTES = 1_000_000
-LOG_BACKUP_COUNT = 3
 
 
 
@@ -189,7 +183,8 @@ def read_fasta(path):
         raise ValueError(f'No sequence data found in {path}')
     return sequence
 
-print(sequence)
+
+
 
 def relax_factor(importance, *, base=RELAX_BASE, mode=RELAX_MODE):
     if importance < 1 or importance > MAX_IMPORTANCE:
@@ -339,48 +334,32 @@ def format_level_summary(tunables, level_map):
     return lines
 
 
-def setup_logger(log_path, max_bytes, backup_count):
-    logger = logging.getLogger('primer_design')
-    logger.setLevel(logging.INFO)
-    logger.propagate = False
-
-    if not logger.handlers:
-        handler = RotatingFileHandler(
-            log_path,
-            maxBytes=max_bytes,
-            backupCount=backup_count,
-            encoding='utf-8',
-        )
-        formatter = logging.Formatter('%(asctime)s %(levelname)s %(message)s')
-        handler.setFormatter(formatter)
-        logger.addHandler(handler)
-
-    return logger
-
-
-def log_attempt_settings(logger, attempt, relaxed_key, relaxed_level, seq_args, global_args, level_map):
-    payload = {
-        'attempt': attempt,
-        'relaxed_key': relaxed_key,
-        'relaxed_level': relaxed_level,
-        'seq_args': seq_args,
-        'global_args': global_args,
-        'level_map': level_map,
-    }
-    formatted = pprint.pformat(payload, width=100, sort_dicts=True)
-    logger.info('Attempt settings:\n%s\n%s', formatted, '-' * 60)
-
-
 def get_primer_positions(data):
-    try:
-        left = data['PRIMER_LEFT'][0]
-        right = data['PRIMER_RIGHT'][0]
-        internal = data['PRIMER_INTERNAL'][0]
-        left_start, left_len = int(left[0]), int(left[1])
-        right_start, right_len = int(right[0]), int(right[1])
-        internal_start, internal_len = int(internal[0]), int(internal[1])
-    except (KeyError, IndexError, TypeError, ValueError):
+    def extract_coords(entry):
+        if isinstance(entry, dict):
+            coords = entry.get('COORDS')
+            if isinstance(coords, (list, tuple)) and len(coords) >= 2:
+                return int(coords[0]), int(coords[1])
+        if isinstance(entry, (list, tuple)) and len(entry) >= 2:
+            return int(entry[0]), int(entry[1])
         return None
+
+    try:
+        left_entry = data['PRIMER_LEFT'][0]
+        right_entry = data['PRIMER_RIGHT'][0]
+        internal_entry = data['PRIMER_INTERNAL'][0]
+    except (KeyError, IndexError, TypeError):
+        return None
+
+    left_coords = extract_coords(left_entry)
+    right_coords = extract_coords(right_entry)
+    internal_coords = extract_coords(internal_entry)
+    if not left_coords or not right_coords or not internal_coords:
+        return None
+
+    left_start, left_len = left_coords
+    right_start, right_len = right_coords
+    internal_start, internal_len = internal_coords
 
     return {
         'left_start': left_start,
@@ -456,12 +435,10 @@ def main():
 
     level_map = {key: 0 for key in TUNABLES}
     scheduler = relaxation_scheduler(TUNABLES, level_map, base=RELAX_BASE, mode=RELAX_MODE)
-    logger = setup_logger(LOG_PATH, LOG_MAX_BYTES, LOG_BACKUP_COUNT)
 
     seq_args = {
         'SEQUENCE_ID': 'MH1000',
         'SEQUENCE_TEMPLATE': sequence,
-
     }
 
     attempt = 0
@@ -470,15 +447,6 @@ def main():
 
     while True:
         global_args = build_global_args(CONSTANTS, TUNABLES, level_map)
-        log_attempt_settings(
-            logger,
-            attempt,
-            relaxed_key,
-            relaxed_level,
-            seq_args,
-            global_args,
-            level_map,
-        )
         data = run_primer3(seq_args, global_args)
 
         pairs = data.get('PRIMER_PAIR', []) if isinstance(data, dict) else []
