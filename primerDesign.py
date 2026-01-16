@@ -157,8 +157,8 @@ TUNABLES = {
 
 
 MAX_IMPORTANCE = 7
-RELAX_BASE = 10.0
-RELAX_MODE = 'exp'
+def multiplier_fn(x):
+    return 5 * x
 KRAKEN_SPECIFIC = {
     'enabled': True,
     'min_left_probe_gap': 5,
@@ -186,17 +186,11 @@ def read_fasta(path):
 
 
 
-def relax_factor(importance, *, base=RELAX_BASE, mode=RELAX_MODE):
-    if importance < 1 or importance > MAX_IMPORTANCE:
-        raise ValueError(f'importance must be 1..{MAX_IMPORTANCE}: {importance}')
-
-    if mode == 'exp':
-        return base ** (MAX_IMPORTANCE - importance)
-    if mode == 'log':
-        return math.log(base ** (MAX_IMPORTANCE - importance) + 1.0, base)
-    if mode == 'linear':
-        return float(MAX_IMPORTANCE - importance + 1)
-    raise ValueError(f'Unknown relax mode: {mode}')
+def build_weights_from_multiplier(fn, max_importance):
+    weights = {1: 1.0}
+    for x in range(1, max_importance):
+        weights[x + 1] = weights[x] / float(fn(x))
+    return weights
 
 
 def build_global_args(constants, tunables, level_map):
@@ -279,22 +273,36 @@ def is_success(data):
     return True
 
 
-def relaxation_scheduler(tunables, level_map, *, base=RELAX_BASE, mode=RELAX_MODE):
+def relaxation_scheduler(tunables, level_map, multiplier_fn=multiplier_fn):
+    weights = build_weights_from_multiplier(multiplier_fn, MAX_IMPORTANCE)
+
     groups = {}
     for key, spec in tunables.items():
         groups.setdefault(spec['importance'], []).append(key)
 
-    for keys in groups.values():
-        keys.sort()
-
-    quotas = {}
     for importance in groups:
-        quota = relax_factor(importance, base=base, mode=mode)
-        quotas[importance] = max(1, int(round(quota)))
+        groups[importance].sort()
 
-    cursors = {importance: 0 for importance in groups}
+    active_weights = {imp: weights[imp] for imp in groups}
+    max_weight = max(active_weights.values(), default=1.0)
+    scale = 100.0 / max_weight if max_weight else 1.0
+    weights_int = {}
+    for imp, weight in active_weights.items():
+        scaled = weight * scale
+        if weight > 0 and scaled < 1:
+            scaled = 1
+        weights_int[imp] = max(1, int(round(scaled))) if weight > 0 else 0
 
-    def next_relaxable_key(importance):
+    cursors = {imp: 0 for imp in groups}
+    current = {imp: 0 for imp in groups}
+
+    def has_relaxable(importance):
+        return any(
+            level_map[key] < len(tunables[key]['levels']) - 1
+            for key in groups[importance]
+        )
+
+    def next_key(importance):
         keys = groups[importance]
         if not keys:
             return None
@@ -309,20 +317,19 @@ def relaxation_scheduler(tunables, level_map, *, base=RELAX_BASE, mode=RELAX_MOD
         return None
 
     while True:
-        any_progress = False
-        for importance in sorted(groups):
-            quota = quotas[importance]
-            steps = 0
-            while steps < quota:
-                key = next_relaxable_key(importance)
-                if key is None:
-                    break
-                new_index = level_map[key] + 1
-                yield key, new_index
-                steps += 1
-                any_progress = True
-        if not any_progress:
+        active = [imp for imp in sorted(groups) if has_relaxable(imp)]
+        if not active:
             break
+        total_weight = sum(weights_int[imp] for imp in active)
+        for imp in active:
+            current[imp] += weights_int[imp]
+        selected = max(active, key=lambda imp: (current[imp], -imp))
+        current[selected] -= total_weight
+        key = next_key(selected)
+        if key is None:
+            continue
+        new_index = level_map[key] + 1
+        yield key, new_index
 
 
 def format_level_summary(tunables, level_map):
@@ -434,7 +441,11 @@ def main():
         return
 
     level_map = {key: 0 for key in TUNABLES}
-    scheduler = relaxation_scheduler(TUNABLES, level_map, base=RELAX_BASE, mode=RELAX_MODE)
+    scheduler = relaxation_scheduler(
+        TUNABLES,
+        level_map,
+        multiplier_fn=multiplier_fn,
+    )
 
     seq_args = {
         'SEQUENCE_ID': 'MH1000',
