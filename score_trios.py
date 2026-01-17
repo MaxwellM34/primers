@@ -172,7 +172,7 @@ def compute_deltas(
     for key, target in optimals["internal"].items():
         deltas["internal"][key] = numeric_delta(get_metric(internal, key), target)
 
-    return deltas
+    return deltas 
 
 
 QUANTILE_STEPS = [1 / 6, 2 / 6, 3 / 6, 4 / 6, 5 / 6]  # sextile boundaries
