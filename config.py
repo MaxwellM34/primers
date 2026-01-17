@@ -88,13 +88,13 @@ TUNABLES = {
     'PRIMER_MAX_SELF_END_TH': {
         'importance': 6,
         'type': 'leq',
-        'levels': [15, 25, 35, 47],
+        'levels': [10, 15, 25],
         'primer3_key': 'PRIMER_MAX_SELF_END_TH',
     },
     'PRIMER_PAIR_MAX_COMPL_END_TH': {
         'importance': 6,
         'type': 'leq',
-        'levels': [10, 20, 30, 47],
+        'levels': [10, 20, 25],
         'primer3_key': 'PRIMER_PAIR_MAX_COMPL_END_TH',
     },
 
@@ -102,19 +102,19 @@ TUNABLES = {
     'PRIMER_MAX_SELF_ANY_TH': {
         'importance': 5,
         'type': 'leq',
-        'levels': [20, 30, 40, 42],
+        'levels': [10, 20, 35],
         'primer3_key': 'PRIMER_MAX_SELF_ANY_TH',
     },
     'PRIMER_PAIR_MAX_COMPL_ANY_TH': {
         'importance': 5,
         'type': 'leq',
-        'levels': [20, 30, 40, 42],
+        'levels': [20, 30, 35],
         'primer3_key': 'PRIMER_PAIR_MAX_COMPL_ANY_TH',
     },
     'PRIMER_MAX_HAIRPIN_TH': {
         'importance': 5,
         'type': 'leq',
-        'levels': [10, 20, 30, 40, 42],
+        'levels': [10, 20, 35],
         'primer3_key': 'PRIMER_MAX_HAIRPIN_TH',
     },
 
@@ -124,11 +124,11 @@ TUNABLES = {
         'type': 'internal_tm_block',
         'levels': [
             {'MIN': 67.0, 'OPT': 69.0, 'MAX': 72.0},
-            {'MIN': 66.0, 'OPT': 69.0, 'MAX': 73.0},
-            {'MIN': 65.0, 'OPT': 69.0, 'MAX': 75.0},
-            {'MIN': 65.0, 'OPT': 69.0, 'MAX': 76.0},
-            {'MIN': 65.0, 'OPT': 69.0, 'MAX': 77.0},
-            {'MIN': 60, 'OPT': 69.0, 'MAX': 77.0}
+            {'MIN': 66.0, 'OPT': 69.0, 'MAX': 72.0},
+            {'MIN': 65.0, 'OPT': 69.0, 'MAX': 72.0},
+            {'MIN': 65.0, 'OPT': 69.0, 'MAX': 73.0},
+            {'MIN': 65.0, 'OPT': 69.0, 'MAX': 73.0},
+           
         ],
     },
 
@@ -136,7 +136,7 @@ TUNABLES = {
     'PRIMER_INTERNAL_MAX_SELF_END_TH': {
         'importance': 6,
         'type': 'leq',
-        'levels': [15, 25, 35, 42],
+        'levels': [5, 10, 15, 20],
         'primer3_key': 'PRIMER_INTERNAL_MAX_SELF_END_TH',
     },
 
@@ -144,13 +144,13 @@ TUNABLES = {
     'PRIMER_INTERNAL_MAX_SELF_ANY_TH': {
         'importance': 5,
         'type': 'leq',
-        'levels': [20, 30, 42],
+        'levels': [10, 20, 30],
         'primer3_key': 'PRIMER_INTERNAL_MAX_SELF_ANY_TH',
     },
     'PRIMER_INTERNAL_MAX_HAIRPIN_TH': {
         'importance': 5,
         'type': 'leq',
-        'levels': [20, 25, 30, 42],
+        'levels': [10, 20, 25],
         'primer3_key': 'PRIMER_INTERNAL_MAX_HAIRPIN_TH',
     },
 
