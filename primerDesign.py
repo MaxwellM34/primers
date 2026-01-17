@@ -9,10 +9,11 @@ from selection import (
     print_sequence_with_highlights,
 )
 import itertools
+import json
 
 
 # Format a primer entry with a few key/value pairs.
-def format_entry_lines(label, entry, *, max_items=10):
+def format_entry_lines(label, entry, *, max_items=50):
     lines = [f'{label}:']
     if isinstance(entry, dict):
         items = list(itertools.islice(entry.items(), max_items))
@@ -99,45 +100,53 @@ def main():
                 index=best_index,
                 first_base_index=CONSTANTS.get('PRIMER_FIRST_BASE_INDEX', 1),
             )
-            all_path = 'all_trios.tmp'
+            json_path = 'all_trios.json'
             lefts = data.get('PRIMER_LEFT', [])
             rights = data.get('PRIMER_RIGHT', [])
             internals = data.get('PRIMER_INTERNAL', [])
             count = min(len(pairs), len(lefts), len(rights), len(internals))
-            file_lines = [
-                f'Attempt {attempt} | relaxed: {relaxed_key} | level: {level_display} | pairs: {pair_count}',
-            ]
+            first_base_index = CONSTANTS.get('PRIMER_FIRST_BASE_INDEX', 1)
+            trios = []
             for idx in range(count):
-                file_lines.append(f'INDEX {idx}')
-                ranked = {
+                trio = {
+                    'index': idx,
                     'pair': pairs[idx],
                     'left': lefts[idx],
                     'right': rights[idx],
                     'internal': internals[idx],
                 }
-                file_lines.extend(format_entry_lines('LEFT', ranked['left']))
-                file_lines.extend(format_entry_lines('RIGHT', ranked['right']))
-                file_lines.extend(format_entry_lines('INTERNAL', ranked['internal']))
-                file_lines.extend(format_entry_lines('PAIR', ranked['pair']))
-                file_lines.append('SEQUENCE VIEW:')
                 positions = get_primer_positions(data, index=idx)
-                if not positions:
-                    file_lines.append('No primer positions available for sequence view.')
-                else:
-                    file_lines.extend(
-                        format_sequence_with_highlights(
+                if positions:
+                    trio['positions'] = positions
+                    trio['sequence_view'] = {
+                        'format': 'html',
+                        'line_width': 50,
+                        'group_size': 10,
+                        'first_base_index': first_base_index,
+                        'lines': format_sequence_with_highlights(
                             sequence,
                             positions,
-                            first_base_index=CONSTANTS.get('PRIMER_FIRST_BASE_INDEX', 1),
+                            first_base_index=first_base_index,
                             output_format='html',
-                        )
-                    )
-                file_lines.append('')
-            file_lines.append('Final level map:')
-            file_lines.extend(format_level_summary(TUNABLES, level_map))
-            file_lines.append(f'Total attempts: {attempt + 1}')
-            with open(all_path, 'w') as handle:
-                handle.write('\n'.join(file_lines) + '\n')
+                        ),
+                    }
+                trios.append(trio)
+            output = {
+                'attempt': attempt,
+                'relaxed_key': relaxed_key,
+                'relaxed_level': relaxed_level,
+                'pair_count': pair_count,
+                'sequence_id': seq_args.get('SEQUENCE_ID'),
+                'sequence': sequence,
+                'best_index': best_index,
+                'level_map': level_map,
+                'level_summary': format_level_summary(TUNABLES, level_map),
+                'total_attempts': attempt + 1,
+                'trios': trios,
+            }
+            with open(json_path, 'w') as handle:
+                json.dump(output, handle, indent=2)
+            print(f'Wrote {json_path}')
             print('Final level map:')
             for line in format_level_summary(TUNABLES, level_map):
                 print(line)
