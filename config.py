@@ -14,12 +14,12 @@ CONSTANTS = {
     'PRIMER_SALT_MONOVALENT': 50.0,
     'PRIMER_SALT_DIVALENT': 1.5,
     'PRIMER_DNTP_CONC': 0.6,
-    'PRIMER_DNA_CONC': 50.0,
+    'PRIMER_DNA_CONC': 400.0,
 
     'PRIMER_INTERNAL_SALT_MONOVALENT': 50,
-    'PRIMER_INTERNAL_SALT_DIVALENT': 0.0,
-    'PRIMER_INTERNAL_DNTP_CONC': 0.6,
-    'PRIMER_INTERNAL_DNA_CONC': 50.0,
+    'PRIMER_INTERNAL_SALT_DIVALENT': 1.5,
+    'PRIMER_INTERNAL_DNTP_CONC': 0.0,
+    'PRIMER_INTERNAL_DNA_CONC': 400.0,
     'PRIMER_INTERNAL_MAX_NS_ACCEPTED': 0,
 
 
@@ -88,7 +88,7 @@ TUNABLES = {
     'PRIMER_MAX_SELF_END_TH': {
         'importance': 6,
         'type': 'leq',
-        'levels': [10, 15, 25],
+        'levels': [10, 20, 30],
         'primer3_key': 'PRIMER_MAX_SELF_END_TH',
     },
     'PRIMER_PAIR_MAX_COMPL_END_TH': {
@@ -102,7 +102,7 @@ TUNABLES = {
     'PRIMER_MAX_SELF_ANY_TH': {
         'importance': 5,
         'type': 'leq',
-        'levels': [10, 20, 35],
+        'levels': [10, 20, 30, 40],
         'primer3_key': 'PRIMER_MAX_SELF_ANY_TH',
     },
     'PRIMER_PAIR_MAX_COMPL_ANY_TH': {
@@ -114,7 +114,7 @@ TUNABLES = {
     'PRIMER_MAX_HAIRPIN_TH': {
         'importance': 5,
         'type': 'leq',
-        'levels': [10, 20, 35],
+        'levels': [10, 20, 30, 40],
         'primer3_key': 'PRIMER_MAX_HAIRPIN_TH',
     },
 
@@ -136,7 +136,7 @@ TUNABLES = {
     'PRIMER_INTERNAL_MAX_SELF_END_TH': {
         'importance': 6,
         'type': 'leq',
-        'levels': [5, 10, 15, 20],
+        'levels': [10, 15, 20, 25],
         'primer3_key': 'PRIMER_INTERNAL_MAX_SELF_END_TH',
     },
 
@@ -144,13 +144,13 @@ TUNABLES = {
     'PRIMER_INTERNAL_MAX_SELF_ANY_TH': {
         'importance': 5,
         'type': 'leq',
-        'levels': [10, 20, 30],
+        'levels': [10, 20, 30, 35],
         'primer3_key': 'PRIMER_INTERNAL_MAX_SELF_ANY_TH',
     },
     'PRIMER_INTERNAL_MAX_HAIRPIN_TH': {
         'importance': 5,
         'type': 'leq',
-        'levels': [10, 20, 25],
+        'levels': [10, 20, 30, 40],
         'primer3_key': 'PRIMER_INTERNAL_MAX_HAIRPIN_TH',
     },
 

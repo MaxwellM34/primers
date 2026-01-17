@@ -1,0 +1,127 @@
+{
+  "attempt": 14,
+  "relaxed_key": "PRIMER_INTERNAL_MAX_SELF_ANY_TH",
+  "relaxed_level": 1,
+  "pair_count": 149,
+  "sequence_id": "MH1000",
+  "sequence": "GGTCAACTCCATGATTAGCATGGAGCTGTAGGAGTCTAAATTGGGGACACAGATGTTTGGAACGTCACCTTGCAGTGTTAACTTGGCTTTCATGAATCTCTTTGATCTTCCACAAGGGGTAGGCTACGGGTGAAACCTCTTAGGCTAATACTTCTATGAAGAGATGCCTTGGATAGGGTAACAGCGGCGGATATTGGTGAGTTGTTAAGACAAAAACCATTCAACGCCGGAGGACTGACTCTCATCCAGTGGATGCATTGAGTGGATTGACTGTCAGGGCTGTCTTTAGGCTTAATTCCAGACCTCTCTGTGCTTAGGGCAAACATCA",
+  "best_index": 1,
+  "level_map": {
+    "PRIMER_TM_BLOCK": 0,
+    "PRIMER_SIZE_BLOCK": 2,
+    "PRIMER_PRODUCT_SIZE_BLOCK": 2,
+    "PRIMER_GC_BLOCK": 1,
+    "PRIMER_MAX_SELF_END_TH": 0,
+    "PRIMER_PAIR_MAX_COMPL_END_TH": 0,
+    "PRIMER_MAX_SELF_ANY_TH": 0,
+    "PRIMER_PAIR_MAX_COMPL_ANY_TH": 0,
+    "PRIMER_MAX_HAIRPIN_TH": 0,
+    "PRIMER_INTERNAL_TM_BLOCK": 0,
+    "PRIMER_INTERNAL_MAX_SELF_END_TH": 0,
+    "PRIMER_INTERNAL_MAX_SELF_ANY_TH": 1,
+    "PRIMER_INTERNAL_MAX_HAIRPIN_TH": 1,
+    "PRIMER_INTERNAL_SIZE_BLOCK": 2,
+    "PRIMER_INTERNAL_GC_BLOCK": 3,
+    "PRIMER_INTERNAL_MAX_POLY_X": 2
+  },
+  "level_summary": [
+    "- PRIMER_GC_BLOCK: level 1 -> {'MIN': 35, 'OPT': 50, 'MAX': 65}",
+    "- PRIMER_INTERNAL_GC_BLOCK: level 3 -> {'MIN': 30, 'OPT': 50, 'MAX': 70}",
+    "- PRIMER_INTERNAL_MAX_HAIRPIN_TH: level 1 -> 20",
+    "- PRIMER_INTERNAL_MAX_POLY_X: level 2 -> 5",
+    "- PRIMER_INTERNAL_MAX_SELF_ANY_TH: level 1 -> 20",
+    "- PRIMER_INTERNAL_MAX_SELF_END_TH: level 0 -> 10",
+    "- PRIMER_INTERNAL_SIZE_BLOCK: level 2 -> {'MIN': 17, 'OPT': 22, 'MAX': 30}",
+    "- PRIMER_INTERNAL_TM_BLOCK: level 0 -> {'MIN': 67.0, 'OPT': 69.0, 'MAX': 72.0}",
+    "- PRIMER_MAX_HAIRPIN_TH: level 0 -> 10",
+    "- PRIMER_MAX_SELF_ANY_TH: level 0 -> 10",
+    "- PRIMER_MAX_SELF_END_TH: level 0 -> 10",
+    "- PRIMER_PAIR_MAX_COMPL_ANY_TH: level 0 -> 20",
+    "- PRIMER_PAIR_MAX_COMPL_END_TH: level 0 -> 10",
+    "- PRIMER_PRODUCT_SIZE_BLOCK: level 2 -> [[60, 180]]",
+    "- PRIMER_SIZE_BLOCK: level 2 -> {'MIN': 16, 'OPT': 22, 'MAX': 28}",
+    "- PRIMER_TM_BLOCK: level 0 -> {'MIN': 58.0, 'OPT': 58.5, 'MAX': 59.5, 'DIFF': 1.0}"
+  ],
+  "total_attempts": 15,
+  "trios": [
+    {
+      "index": 0,
+      "pair": {
+        "PENALTY": 2.542022548407715,
+        "COMPL_ANY_TH": 0.0,
+        "COMPL_END_TH": 0.0,
+        "PRODUCT_SIZE": 101,
+        "PRODUCT_TM": 82.00401326492693
+      },
+      "left": {
+        "PENALTY": 0.04657619090613707,
+        "SEQUENCE": "AAGACAAAAACCATTCAACGCC",
+        "COORDS": [
+          206,
+          22
+        ],
+        "TM": 58.54657619090614,
+        "BOUND": 27.793788221115058,
+        "GC_PERCENT": 40.90909090909091,
+        "SELF_ANY_TH": 0.0,
+        "SELF_END_TH": 0.0,
+        "HAIRPIN_TH": 0.0,
+        "END_STABILITY": 5.68
+      },
+      "right": {
+        "PENALTY": 2.495446357501578,
+        "SEQUENCE": "AGAGGTCTGGAATTAAGCCTAAAG",
+        "COORDS": [
+          306,
+          24
+        ],
+        "TM": 58.00455364249842,
+        "BOUND": 22.590635451616755,
+        "GC_PERCENT": 41.666666666666664,
+        "SELF_ANY_TH": 0.0,
+        "SELF_END_TH": 0.0,
+        "HAIRPIN_TH": 0.0,
+        "END_STABILITY": 1.85
+      },
+      "internal": {
+        "PENALTY": 5.833703843538103,
+        "SEQUENCE": "TGCATTGAGTGGATTGACTGTCAGGGC",
+        "COORDS": [
+          253,
+          27
+        ],
+        "TM": 68.1662961564619,
+        "BOUND": 96.63250272844736,
+        "GC_PERCENT": 51.851851851851855,
+        "SELF_ANY_TH": 11.364700998086391,
+        "SELF_ANY_STUCT": "SEQ\tTGCATTGAGTGGAT    T    GGGC----------\nSEQ\t              TGAC GTCA\nSTR\t              ACTG CAGT\nSTR\t          CGGG    T    TAGGTGAGTTACGT\n",
+        "SELF_END_TH": 5.150978220776551,
+        "SELF_END_STUCT": "SEQ\tTGCATTGAGTGGAT    T    GGG -----------\nSEQ\t              TGAC GTCA   C\nSTR\t              ACTG CAGT   G\nSTR\t          CGGG    T    TA- GTGAGTTACGT\n",
+        "HAIRPIN_TH": 0.0
+      },
+      "positions": {
+        "left_start": 206,
+        "left_len": 22,
+        "right_start": 306,
+        "right_len": 24,
+        "internal_start": 253,
+        "internal_len": 27
+      },
+      "sequence_view": {
+        "format": "html",
+        "line_width": 50,
+        "group_size": 10,
+        "first_base_index": 1,
+        "lines": [
+          "   1  GGTCAACTCC ATGATTAGCA TGGAGCTGTA GGAGTCTAAA TTGGGGACAC",
+          "  51  AGATGTTTGG AACGTCACCT TGCAGTGTTA ACTTGGCTTT CATGAATCTC",
+          " 101  TTTGATCTTC CACAAGGGGT AGGCTACGGG TGAAACCTCT TAGGCTAATA",
+          " 151  CTTCTATGAA GAGATGCCTT GGATAGGGTA ACAGCGGCGG ATATTGGTGA",
+          " 201  GTTGT<span style=\"background-color:#22c55e;color:#000;\">TAAGA</span> <span style=\"background-color:#22c55e;color:#000;\">CAAAAACCAT</span> <span style=\"background-color:#22c55e;color:#000;\">TCAACGC</span>CGG AGGACTGACT CTCATCCAGT",
+          " 251  GG<span style=\"background-color:#a855f7;color:#fff;\">ATGCATTG</span> <span style=\"background-color:#a855f7;color:#fff;\">AGTGGATTGA</span> <span style=\"background-color:#a855f7;color:#fff;\">CTGTCAGGG</span>C TG<span style=\"background-color:#2563eb;color:#fff;\">TCTTTAGG</span> <span style=\"background-color:#2563eb;color:#fff;\">CTTAATTCCA</span>",
+          " 301  <span style=\"background-color:#2563eb;color:#fff;\">GACCTC</span>TCTG TGCTTAGGGC AAACATCA"
+        ]
+      }
+    }]
+}
+    
