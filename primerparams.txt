@@ -1,4 +1,0 @@
-distance between primer and probe minimum 5 bases,
-reverse between primer and probe need to be at least 10 apart
-probe should not have G's in first 3 positions (it quenches our probe)
-
