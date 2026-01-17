@@ -44,21 +44,30 @@ def format_sequence_with_highlights(
     seq_len = len(sequence)
     style_map = [None] * seq_len
 
-    def clamp_span(start, length):
+    def clamp_span(start, length, *, reverse=False):
         if start is None or length is None or length <= 0:
             return None
         zero_based = start - first_base_index
-        if zero_based >= seq_len:
+        if reverse:
+            end = zero_based + 1
+            start = end - length
+        else:
+            start = zero_based
+            end = start + length
+        if start >= seq_len:
             return None
-        end = zero_based + length
         if end <= 0:
             return None
-        return max(zero_based, 0), min(end, seq_len)
+        return max(start, 0), min(end, seq_len)
 
     spans = {
         'left': clamp_span(positions['left_start'], positions['left_len']),
         'internal': clamp_span(positions['internal_start'], positions['internal_len']),
-        'right': clamp_span(positions['right_start'], positions['right_len']),
+        'right': clamp_span(
+            positions['right_start'],
+            positions['right_len'],
+            reverse=True,
+        ),
     }
     for style, span in spans.items():
         if not span:
