@@ -28,6 +28,118 @@ def pick_best_pair_index(data, sequence, rule):
     return best_idx
 
 
+# Format a sequence view with primer highlights.
+def format_sequence_with_highlights(
+    sequence,
+    positions,
+    *,
+    line_width=50,
+    group_size=10,
+    first_base_index=1,
+    use_ansi=True,
+):
+    if not positions:
+        return []
+
+    seq_len = len(sequence)
+    style_map = [None] * seq_len
+
+    def clamp_span(start, length):
+        if start is None or length is None or length <= 0:
+            return None
+        zero_based = start - first_base_index
+        if zero_based >= seq_len:
+            return None
+        end = zero_based + length
+        if end <= 0:
+            return None
+        return max(zero_based, 0), min(end, seq_len)
+
+    spans = {
+        'left': clamp_span(positions['left_start'], positions['left_len']),
+        'internal': clamp_span(positions['internal_start'], positions['internal_len']),
+        'right': clamp_span(positions['right_start'], positions['right_len']),
+    }
+    for style, span in spans.items():
+        if not span:
+            continue
+        start, end = span
+        for idx in range(start, end):
+            style_map[idx] = style #type: ignore [ASSIGNMENT]
+
+    if use_ansi:
+        styles = {
+            'left': '\033[97;40m',
+            'internal': '\033[97;45m',
+            'right': '\033[97;44m',
+        }
+        reset = '\033[0m'
+    else:
+        styles = {}
+        reset = ''
+
+    def apply_styles(text, style_slice):
+        if not use_ansi:
+            return text
+        out = []
+        current = None
+        for ch, style in zip(text, style_slice):
+            if style != current:
+                if current is not None:
+                    out.append(reset)
+                if style is not None:
+                    out.append(styles.get(style, ''))
+                current = style
+            out.append(ch)
+        if current is not None:
+            out.append(reset)
+        return ''.join(out)
+
+    label_width = max(4, len(str(seq_len + first_base_index)))
+    lines = []
+    for line_start in range(0, seq_len, line_width):
+        line_end = min(line_start + line_width, seq_len)
+        line_seq = sequence[line_start:line_end]
+        line_styles = style_map[line_start:line_end]
+        groups = []
+        for group_start in range(0, len(line_seq), group_size):
+            group_end = min(group_start + group_size, len(line_seq))
+            group_seq = line_seq[group_start:group_end]
+            group_styles = line_styles[group_start:group_end]
+            groups.append(apply_styles(group_seq, group_styles))
+        label = str(line_start + first_base_index).rjust(label_width)
+        lines.append(f'{label}  ' + ' '.join(groups))
+    return lines
+
+
+# Print the sequence view to the console.
+def print_sequence_with_highlights(
+    sequence,
+    data,
+    *,
+    index=0,
+    line_width=50,
+    group_size=10,
+    first_base_index=1,
+    use_ansi=True,
+):
+    positions = get_primer_positions(data, index=index)
+    if not positions:
+        print('No primer positions available for sequence view.')
+        return False
+    lines = format_sequence_with_highlights(
+        sequence,
+        positions,
+        line_width=line_width,
+        group_size=group_size,
+        first_base_index=first_base_index,
+        use_ansi=use_ansi,
+    )
+    for line in lines:
+        print(line)
+    return True
+
+
 # Extract left/right/internal primer coords.
 def get_primer_positions(data, index=0):
     def extract_coords(entry):

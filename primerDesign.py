@@ -2,7 +2,7 @@ from config import CONSTANTS, KRAKEN_SPECIFIC, MAX_IMPORTANCE, TUNABLES, multipl
 from io_utils import read_fasta
 from primer3_engine import build_global_args, is_success, run_primer3
 from relaxation import format_level_summary, relaxation_scheduler
-from selection import pick_best_pair_index
+from selection import pick_best_pair_index, print_sequence_with_highlights
 
 
 # Main entrypoint: relax until a valid pair is found.
@@ -55,6 +55,13 @@ def main():
             print(best['internal'])
             print('PAIR:')
             print(best['pair'])
+            print('SEQUENCE VIEW:')
+            print_sequence_with_highlights(
+                sequence,
+                data,
+                index=best_index,
+                first_base_index=CONSTANTS.get('PRIMER_FIRST_BASE_INDEX', 1),
+            )
             print('Final level map:')
             for line in format_level_summary(TUNABLES, level_map):
                 print(line)

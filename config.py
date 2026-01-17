@@ -21,6 +21,8 @@ CONSTANTS = {
     'PRIMER_INTERNAL_DNTP_CONC': 0.6,
     'PRIMER_INTERNAL_DNA_CONC': 50.0,
     'PRIMER_INTERNAL_MAX_NS_ACCEPTED': 0,
+
+    
 }
 
 
@@ -185,5 +187,4 @@ KRAKEN_SPECIFIC = {
     'min_left_probe_gap': 5,
     'min_right_probe_gap': 10,
     'probe_no_g_prefix_len': 3,
-    'max_penalty': 10
 }
