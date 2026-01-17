@@ -2,12 +2,12 @@ CONSTANTS = {
     'PRIMER_PICK_LEFT_PRIMER': 1,
     'PRIMER_PICK_RIGHT_PRIMER': 1,
     'PRIMER_PICK_INTERNAL_OLIGO': 1,
-    'PRIMER_NUM_RETURN': 10000,
-    'PRIMER_INTERNAL_NUM_RETURN': 10000,
+    'PRIMER_NUM_RETURN': 5000,
+    'PRIMER_INTERNAL_NUM_RETURN': 5000,
 
     'PRIMER_ANNEALING_TEMP': 61,
 
-    'PRIMER_GC_CLAMP': 3,
+    'PRIMER_GC_CLAMP': 1,
     'PRIMER_MAX_POLY_X': 5,
     'PRIMER_MAX_NS_ACCEPTED': 1,
 
@@ -128,7 +128,7 @@ TUNABLES = {
             {'MIN': 65.0, 'OPT': 69.0, 'MAX': 75.0},
             {'MIN': 65.0, 'OPT': 69.0, 'MAX': 76.0},
             {'MIN': 65.0, 'OPT': 69.0, 'MAX': 77.0},
-            ##{'MIN': 52.0, 'OPT': 54.0, 'MAX': 59.0}
+            {'MIN': 60, 'OPT': 69.0, 'MAX': 77.0}
         ],
     },
 

@@ -28,6 +28,36 @@ def pick_best_pair_index(data, sequence, rule):
     return best_idx
 
 
+# Rank primer pairs by penalty after Kraken rules.
+def rank_pairs_by_penalty(data, sequence, rule, *, limit=None):
+    if not isinstance(data, dict):
+        return []
+    pairs = data.get('PRIMER_PAIR', [])
+    lefts = data.get('PRIMER_LEFT', [])
+    rights = data.get('PRIMER_RIGHT', [])
+    internals = data.get('PRIMER_INTERNAL', [])
+    if not all(isinstance(item, list) for item in (pairs, lefts, rights, internals)):
+        return []
+    count = min(len(pairs), len(lefts), len(rights), len(internals))
+    ranked = []
+    for idx in range(count):
+        if not passes_kraken_specific(data, sequence, rule, index=idx):
+            continue
+        pair = pairs[idx]
+        penalty = None
+        if isinstance(pair, dict):
+            penalty = pair.get('PENALTY')
+        if penalty is None:
+            penalty = data.get(f'PRIMER_PAIR_{idx}_PENALTY')
+        if penalty is None:
+            penalty = float('inf')
+        ranked.append((penalty, idx))
+    ranked.sort(key=lambda item: (item[0], item[1]))
+    if limit is not None:
+        ranked = ranked[:limit]
+    return ranked
+
+
 # Format a sequence view with primer highlights.
 def format_sequence_with_highlights(
     sequence,
@@ -37,6 +67,7 @@ def format_sequence_with_highlights(
     group_size=10,
     first_base_index=1,
     use_ansi=True,
+    output_format=None,
 ):
     if not positions:
         return []
@@ -76,19 +107,29 @@ def format_sequence_with_highlights(
         for idx in range(start, end):
             style_map[idx] = style #type: ignore [ASSIGNMENT]
 
-    if use_ansi:
+    if output_format is None:
+        output_format = 'ansi' if use_ansi else 'plain'
+
+    if output_format == 'ansi':
         styles = {
-            'left': '\033[97;40m',
+            'left': '\033[30;42m',
             'internal': '\033[97;45m',
             'right': '\033[97;44m',
         }
         reset = '\033[0m'
+    elif output_format == 'html':
+        styles = {
+            'left': '<span style="background-color:#22c55e;color:#000;">',
+            'internal': '<span style="background-color:#a855f7;color:#fff;">',
+            'right': '<span style="background-color:#2563eb;color:#fff;">',
+        }
+        reset = '</span>'
     else:
         styles = {}
         reset = ''
 
     def apply_styles(text, style_slice):
-        if not use_ansi:
+        if output_format == 'plain':
             return text
         out = []
         current = None
@@ -131,6 +172,7 @@ def print_sequence_with_highlights(
     group_size=10,
     first_base_index=1,
     use_ansi=True,
+    output_format=None,
 ):
     positions = get_primer_positions(data, index=index)
     if not positions:
@@ -143,6 +185,7 @@ def print_sequence_with_highlights(
         group_size=group_size,
         first_base_index=first_base_index,
         use_ansi=use_ansi,
+        output_format=output_format,
     )
     for line in lines:
         print(line)
@@ -220,10 +263,11 @@ def passes_kraken_specific(data, sequence, rule, index=0):
     left_end = positions['left_start'] + positions['left_len'] - 1
     internal_start = positions['internal_start']
     internal_end = internal_start + positions['internal_len'] - 1
-    right_end = positions['right_start']
+    right_three_prime = positions['right_start']
+    right_five_prime = right_three_prime - positions['right_len'] + 1
 
     left_gap = internal_start - left_end - 1
-    right_gap = right_end - internal_end - 1
+    right_gap = right_five_prime - internal_end - 1
     if left_gap < rule['min_left_probe_gap']:
         return False
     if right_gap < rule['min_right_probe_gap']:
