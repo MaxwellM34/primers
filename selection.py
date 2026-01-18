@@ -294,24 +294,5 @@ def passes_kraken_specific(data, sequence, rule, index=0):
     if 'G' in internal_seq[:probe_prefix_len].upper():
         return False
 
-    max_penalty = rule.get('max_penalty')
-    if max_penalty is not None:
-        def get_penalty(list_key):
-            entries = data.get(list_key, [])
-            if isinstance(entries, list) and index < len(entries):
-                entry = entries[index]
-                if isinstance(entry, dict) and 'PENALTY' in entry:
-                    return entry['PENALTY']
-            return data.get(f'{list_key}_{index}_PENALTY')
-
-        penalties = [
-            get_penalty('PRIMER_PAIR'),
-            get_penalty('PRIMER_LEFT'),
-            get_penalty('PRIMER_RIGHT'),
-            get_penalty('PRIMER_INTERNAL'),
-        ]
-        for penalty in penalties:
-            if penalty is not None and penalty >= max_penalty:
-                return False
 
     return True

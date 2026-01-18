@@ -5,6 +5,7 @@ from relaxation import format_level_summary, relaxation_scheduler
 from selection import (
     format_sequence_with_highlights,
     get_primer_positions,
+    passes_kraken_specific,
     pick_best_pair_index,
     print_sequence_with_highlights,
 )
@@ -108,6 +109,8 @@ def main():
             first_base_index = CONSTANTS.get('PRIMER_FIRST_BASE_INDEX', 1)
             trios = []
             for idx in range(count):
+                if not passes_kraken_specific(data, sequence, KRAKEN_SPECIFIC, index=idx):
+                    continue
                 trio = {
                     'index': idx,
                     'pair': pairs[idx],
