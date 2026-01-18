@@ -14,6 +14,7 @@ from io_utils import read_json
 #    between the observed value and a configured "optimal" value in Optimals.
 #    Example: abs(trio["pair"]["PRODUCT_SIZE"] - Optimals["pair"]["PRODUCT_SIZE"]).
 #    These deltas are stored per trio in trio["deltas"] so they can be reused.
+#    A special case is TM_DIFF, which compares internal TM vs average primer TM.
 #
 # 2) Quantile scoring:
 #    For each metric, we collect all deltas across all trios and compute
@@ -46,16 +47,17 @@ Optimals = {
         "SELF_ANY_TH": 0.0,
         "SELF_END_TH": 0.0,
         "HAIRPIN_TH": 0.0,
-        "END_STABILITY": 0.0,
+        "END_STABILITY": 3.5,
     },
     "internal": {
         "length": 23,
+        "TM_DIFF": 10.5,
         "BOUND": 90,
         "GC_PERCENT": 50.0,
         "SELF_ANY_TH": 0.0,
         "SELF_END_TH": 0.0,
         "HAIRPIN_TH": 0.0,
-        "END_STABILITY": 0.0,
+        "END_STABILITY": 3.5,
     },
 }
 
@@ -134,6 +136,28 @@ def numeric_delta(value: object, target: object) -> Optional[float]:
     return abs(left - right)
 
 
+def tm_diff_delta(
+    left: Dict[str, Any],
+    right: Dict[str, Any],
+    internal: Dict[str, Any],
+    target: object,
+) -> Optional[float]:
+    """
+    Compute abs((internal_tm - avg_primer_tm) - target).
+
+    This measures how close the probe TM is to the desired offset above the
+    primer TM average, which is typical for TaqMan qPCR designs.
+    """
+    left_tm = get_metric(left, "TM")
+    right_tm = get_metric(right, "TM")
+    internal_tm = get_metric(internal, "TM")
+    target_tm_diff = as_float(target)
+    if left_tm is None or right_tm is None or internal_tm is None or target_tm_diff is None:
+        return None
+    primer_avg = (left_tm + right_tm) / 2.0
+    return abs((internal_tm - primer_avg) - target_tm_diff)
+
+
 def compute_deltas(
     trio: Dict[str, Any],
     optimals: Dict[str, Dict[str, object]],
@@ -146,7 +170,7 @@ def compute_deltas(
       "pair": {"COMPL_ANY_TH": 0.0, ...},
       "left": {"GC_PERCENT": 2.1, ...},
       "right": {...},
-      "internal": {...}
+      "internal": {"TM_DIFF": 0.5, ...}
     }
     """
     left = trio.get("left", {})
@@ -170,9 +194,12 @@ def compute_deltas(
         deltas["right"][key] = numeric_delta(get_metric(right, key), target)
 
     for key, target in optimals["internal"].items():
-        deltas["internal"][key] = numeric_delta(get_metric(internal, key), target)
+        if key == "TM_DIFF":
+            deltas["internal"][key] = tm_diff_delta(left, right, internal, target)
+        else:
+            deltas["internal"][key] = numeric_delta(get_metric(internal, key), target)
 
-    return deltas 
+    return deltas
 
 
 QUANTILE_STEPS = [1 / 6, 2 / 6, 3 / 6, 4 / 6, 5 / 6]  # sextile boundaries
