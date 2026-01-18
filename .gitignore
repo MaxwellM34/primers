@@ -1,3 +1,4 @@
 .env
 *.log
 all_trios.json
+*.pyc
