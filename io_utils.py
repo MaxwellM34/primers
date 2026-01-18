@@ -76,9 +76,11 @@ def is_greenlight_taqman(p):
         (internal["TM"] >= max(left["TM"], right["TM"]) + 5.0) and
         (internal["TM"] <= max(left["TM"], right["TM"]) + 15.0) and
 
-        # Probe GC + bound
+        # Probe GC
         (40.0 <= internal["GC_PERCENT"] <= 65.0) and
-        (80.0 <= internal["BOUND"] <= 98.0) and
+        
+        # Probe binding - HIGH CONFIDENCE ZONE
+        (60.0 <= internal["BOUND"] <= 85.0) and
 
         # Probe structure TH
         (internal["SELF_ANY_TH"] <= 35.0) and

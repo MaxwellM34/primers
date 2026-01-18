@@ -52,7 +52,7 @@ Optimals = {
     "internal": {
         "length": 23,
         "TM_DIFF": 10.5,
-        "BOUND": 90,
+        "BOUND": 70,
         "GC_PERCENT": 50.0,
         "SELF_ANY_TH": 0.0,
         "SELF_END_TH": 0.0,
